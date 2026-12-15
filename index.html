@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Betting Ledger">
+<link rel="manifest" href="manifest.webmanifest">
+<title>My Betting Ledger</title>
+<style>
+:root{--bg:#0b1220;--panel:#141f30;--panel2:#1b293d;--text:#f3f6fb;--muted:#9eacc0;--line:#29384d;--green:#37c98b;--red:#ff737b;--blue:#80b7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:22px 18px 12px;position:sticky;top:0;background:rgba(11,18,32,.96);backdrop-filter:blur(12px);z-index:3;border-bottom:1px solid var(--line)}
+h1{font-size:23px;margin:0 0 4px}header p{margin:0;color:var(--muted);font-size:12px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 14px;position:sticky;top:75px;background:var(--bg);z-index:2}
+nav button,.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);color:var(--text);font-weight:650;white-space:nowrap}
+nav button.active,.primary{background:var(--green);color:#062116}
+main{padding:5px 14px 35px;max-width:760px;margin:auto}.view{display:none}.view.active{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:11px}
+.metric small,.muted{color:var(--muted)}.metric strong{display:block;font-size:23px;margin-top:7px;font-variant-numeric:tabular-nums}
+h2{font-size:18px;margin:12px 2px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+input,select,textarea{width:100%;border:1px solid var(--line);background:#0e1827;color:var(--text);border-radius:11px;padding:12px;font:inherit;margin:5px 0 12px}
+textarea{min-height:105px;resize:vertical}label{font-size:12px;color:var(--muted);display:block}
+form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer}.full{width:100%}.pill{font-size:11px;color:var(--blue);background:#182d47;padding:4px 8px;border-radius:99px}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.good{color:var(--green)}.bad{color:var(--red)}.tiny{font-size:12px;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{font-size:12px;padding:8px 10px}
+.notice{background:#182b3b;border:1px solid #31516b;padding:12px;border-radius:12px;color:#c9d9ed;font-size:13px;line-height:1.45}
+.empty{color:var(--muted);text-align:center;padding:24px 8px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(min-width:600px){main{padding-top:15px}.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>My Betting Ledger</h1><p>Personal tracker · Stored on this device</p></header>
+<nav>
+<button class="active" data-view="home">Overview</button>
+<button data-view="bets">Bets</button>
+<button data-view="add">Add bet</button>
+<button data-view="money">Money</button>
+<button data-view="reports">Reports</button>
+<button data-view="backup">Backup</button>
+</nav>
+<main>
+<section id="home" class="view active">
+ <div class="grid">
+  <div class="card metric"><small>Net betting P/L</small><strong id="m-profit">$0.00</strong></div>
+  <div class="card metric"><small>Current bankroll</small><strong id="m-bankroll">$0.00</strong></div>
+  <div class="card metric"><small>Withdrawals</small><strong id="m-withdraw">$0.00</strong></div>
+  <div class="card metric"><small>Settled record</small><strong id="m-record">0–0–0</strong></div>
+ </div>
+ <h2>Capper performance</h2>
+ <div class="card" id="capper-summary"></div>
+ <h2>Recent bets</h2><div class="card" id="recent"></div>
+ <p class="tiny">Bankroll is calculated from your starting balance plus recorded deposits, withdrawals and settled bet results. Enter your opening bankroll under Money.</p>
+</section>
+<section id="bets" class="view">
+ <div class="row"><h2>Bet history</h2><select id="filter-capper" style="width:auto"><option value="">All cappers</option><option>PW</option><option>Cliff</option><option>Other</option></select></div>
+ <div class="card" id="bet-list"></div>
+</section>
+<section id="add" class="view">
+ <h2>Add a bet</h2>
+ <div class="card">
+  <label>Paste a pick or bet slip text</label>
+  <textarea id="paste" placeholder="Paste the pick text or sportsbook bet details here..."></textarea>
+  <button class="btn full" id="parse">Extract what I can</button>
+  <p class="tiny">This first version uses on-device text patterns. Always check the fields before saving.</p>
+ </div>
+ <form id="bet-form" class="card">
+  <div class="two">
+   <div><label>Capper</label><select id="capper"><option>PW</option><option>Cliff</option><option>Other</option></select></div>
+   <div><label>Pick type</label><select id="picktype"><option>Regular</option><option>Black Chip</option><option>Max Bet</option><option>Other</option></select></div>
+  </div>
+  <label>Selection / bet description</label><input id="selection" required placeholder="e.g. Celtics -4.5">
+  <div class="two">
+   <div><label>Sport</label><input id="sport" placeholder="NBA, NHL, Soccer..."></div>
+   <div><label>Market</label><input id="market" placeholder="Spread, moneyline, total..."></div>
+  </div>
+  <div class="two">
+   <div><label>Odds (American)</label><input id="odds" placeholder="-110"></div>
+   <div><label>Stake / risk ($)</label><input id="stake" type="number" min="0" step=".01" placeholder="40"></div>
+  </div>
+  <div class="two">
+   <div><label>Sportsbook</label><select id="book"><option>FanDuel</option><option>BetMGM</option><option>Bet365</option><option>Other</option></select></div>
+   <div><label>Status</label><select id="status"><option>Pending</option><option>Won</option><option>Lost</option><option>Push</option><option>Void</option></select></div>
+  </div>
+  <div class="two">
+   <div><label>Date</label><input id="date" type="date"></div>
+   <div><label>Actual profit ($, optional)</label><input id="profit" type="number" step=".01" placeholder="Auto-calculated when possible"></div>
+  </div>
+  <label>Screenshot of placed bet (optional)</label><input id="shot" type="file" accept="image/*">
+  <label>Notes (optional)</label><input id="notes" placeholder="Anything to remember">
+  <button class="btn primary full" type="submit">Save bet</button>
+ </form>
+</section>
+<section id="money" class="view">
+ <h2>Bankroll & sportsbook transactions</h2>
+ <div class="card">
+  <label>Opening bankroll ($)</label><input id="opening" type="number" step=".01" placeholder="Enter starting bankroll">
+  <button class="btn primary full" id="save-opening">Save opening bankroll</button>
+ </div>
+ <form id="money-form" class="card">
+  <label>Transaction type</label><select id="tx-type"><option>Withdrawal</option><option>Deposit</option></select>
+  <div class="two"><div><label>Amount ($)</label><input id="tx-amount" type="number" min=".01" step=".01" required></div>
+  <div><label>Sportsbook</label><select id="tx-book"><option>FanDuel</option><option>BetMGM</option><option>Bet365</option><option>Other</option></select></div></div>
+  <label>Date</label><input id="tx-date" type="date">
+  <label>Notes</label><input id="tx-notes" placeholder="Optional">
+  <button class="btn primary full">Record transaction</button>
+ </form>
+ <div class="card" id="tx-list"></div>
+</section>
+<section id="reports" class="view">
+ <h2>Reports</h2><div class="card" id="report-body"></div>
+ <div class="notice">Profit/loss is calculated from settled bets only. Withdrawals and deposits are cash movements, not betting wins or losses. ROI = net betting profit ÷ total amount risked on settled bets.</div>
+</section>
+<section id="backup" class="view">
+ <h2>Backup & privacy</h2>
+ <div class="notice">Your entries are saved in this browser on this iPhone. They are not sent to a betting service or a cloud account. Clearing Safari website data, deleting the app's website data, or changing devices can erase them. Export backups regularly.</div>
+ <div class="card"><button class="btn primary full" id="export">Export full backup (JSON)</button><hr><label>Restore a backup</label><input type="file" id="restore" accept="application/json"><button class="btn full" id="csv">Export bets (CSV)</button></div>
+ <p class="tiny">For the strongest privacy, use a device passcode and keep exported backups somewhere private. Screenshots are stored with the local bet record and can use significant storage.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), money=n=>Number(n||0).toLocaleString('en-CA',{style:'currency',currency:'CAD'}), today=()=>new Date().toISOString().slice(0,10);
+let db=JSON.parse(localStorage.getItem('mbl_db')||'{"bets":[],"tx":[],"opening":0}');
+function save(){localStorage.setItem('mbl_db',JSON.stringify(db));render()}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===v));}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.view));
+function calcProfit(b){if(b.profit!==null&&b.profit!==undefined&&b.profit!=="")return Number(b.profit);let s=Number(b.stake||0),o=Number(b.odds);if(b.status==='Won'&&s&&o)return o>0?s*o/100:s*100/Math.abs(o);if(b.status==='Lost'&&s)return -s;if(['Push','Void'].includes(b.status))return 0;return 0}
+function settled(b){return ['Won','Lost','Push','Void'].includes(b.status)}
+function stats(arr){let done=arr.filter(settled),w=done.filter(b=>b.status==='Won').length,l=done.filter(b=>b.status==='Lost').length,p=done.filter(b=>['Push','Void'].includes(b.status)).length,pl=done.reduce((a,b)=>a+calcProfit(b),0),risk=done.reduce((a,b)=>a+Number(b.stake||0),0);return {w,l,p,pl,risk,roi:risk?pl/risk*100:0}}
+function bankroll(){return Number(db.opening||0)+db.tx.reduce((a,t)=>a+(t.type==='Deposit'?1:-1)*Number(t.amount),0)+db.bets.filter(settled).reduce((a,b)=>a+calcProfit(b),0)}
+function render(){
+ let all=stats(db.bets);$('m-profit').textContent=money(all.pl);$('m-profit').className=all.pl>=0?'good':'bad';$('m-bankroll').textContent=money(bankroll());$('m-withdraw').textContent=money(db.tx.filter(t=>t.type==='Withdrawal').reduce((a,t)=>a+Number(t.amount),0));$('m-record').textContent=`${all.w}–${all.l}–${all.p}`;
+ $('capper-summary').innerHTML=['PW','Cliff','Other'].map(c=>{let s=stats(db.bets.filter(b=>b.capper===c));return `<div class="item row"><div><b>${c}</b><div class="tiny">${s.w}W-${s.l}L-${s.p}P · ${s.roi.toFixed(1)}% ROI</div></div><b class="${s.pl>=0?'good':'bad'}">${money(s.pl)}</b></div>`}).join('');
+ let recent=[...db.bets].reverse().slice(0,5);$('recent').innerHTML=recent.length?recent.map(b=>betHTML(b,false)).join(''):'<div class="empty">No bets recorded yet.</div>';
+ let filter=$('filter-capper').value, list=db.bets.filter(b=>!filter||b.capper===filter);$('bet-list').innerHTML=list.length?[...list].reverse().map(b=>betHTML(b,true)).join(''):'<div class="empty">No bets match this filter.</div>';
+ $('tx-list').innerHTML=db.tx.length?[...db.tx].reverse().map(t=>`<div class="item row"><div><b>${t.type}</b><div class="tiny">${t.date} · ${t.book}${t.notes?' · '+esc(t.notes):''}</div></div><b class="${t.type==='Withdrawal'?'good':''}">${t.type==='Withdrawal'?'+':'−'}${money(t.amount)}</b></div>`).join(''):'<div class="empty">No deposits or withdrawals recorded.</div>';
+ $('report-body').innerHTML=['PW','Cliff'].map(c=>{let s=stats(db.bets.filter(b=>b.capper===c));return `<div class="item"><b>${c}</b><div class="row"><span class="tiny">${s.w}W-${s.l}L-${s.p}P · ${s.risk?money(s.risk):'$0'} risk</span><b class="${s.pl>=0?'good':'bad'}">${money(s.pl)}</b></div><div class="tiny">ROI ${s.roi.toFixed(2)}%</div></div>`}).join('')+`<hr><div class="row"><span>Total settled P/L</span><b>${money(all.pl)}</b></div><div class="row"><span>Net deposits/withdrawals</span><b>${money(db.tx.reduce((a,t)=>a+(t.type==='Deposit'?1:-1)*Number(t.amount),0))}</b></div>`;
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function betHTML(b,del){return `<div class="item"><div class="row"><b>${esc(b.selection)}</b><span class="pill">${esc(b.capper)} · ${esc(b.picktype)}</span></div><div class="tiny">${esc(b.date)} · ${esc(b.sport)} · ${esc(b.book)} · ${esc(b.odds)}</div><div class="row"><span class="tiny">${esc(b.status)} · Risk ${money(b.stake)}</span><b class="${calcProfit(b)>=0?'good':'bad'}">${settled(b)?money(calcProfit(b)):'Pending'}</b></div>${b.shot?'<div class="tiny">Screenshot attached</div>':''}${del?`<div class="actions"><button class="btn" onclick="editStatus('${b.id}')">Update result</button><button class="btn" onclick="removeBet('${b.id}')">Delete</button></div>`:''}</div>`}
+window.editStatus=id=>{let b=db.bets.find(x=>x.id===id);if(!b)return;let s=prompt('Enter result: Pending, Won, Lost, Push or Void',b.status);if(['Pending','Won','Lost','Push','Void'].includes(s)){b.status=s;if(s==='Won'||s==='Lost')b.profit=null;save()}};
+window.removeBet=id=>{if(confirm('Delete this bet?')){db.bets=db.bets.filter(x=>x.id!==id);save()}};
+$('filter-capper').onchange=render;
+$('date').value=today();$('tx-date').value=today();
+$('parse').onclick=()=>{let t=$('paste').value;if(!t.trim())return;let odds=t.match(/([+-]\s?\d{2,4})/),stake=t.match(/(?:risk|wager|stake|bet)\s*[:$]?\s*\$?([\d,.]+)/i),sport=['NBA','NHL','MLB','NFL','NCAAB','NCAA','Soccer','Tennis','UFC'].find(x=>new RegExp(x,'i').test(t));$('selection').value=t.trim().split('\n')[0].slice(0,180);if(odds)$('odds').value=odds[1].replace(/\s/g,'');if(stake)$('stake').value=stake[1].replace(/,/g,'');if(sport)$('sport').value=sport;$('notes').value=t;alert('I filled any fields I could recognize. Please review and correct them before saving.')};
+$('bet-form').onsubmit=async e=>{e.preventDefault();let file=$('shot').files[0],shot=null;if(file){if(file.size>5*1024*1024){alert('Please choose an image under 5 MB.');return}shot=await new Promise(res=>{let r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(file)})}
+let b={id:crypto.randomUUID(),capper:$('capper').value,picktype:$('picktype').value,selection:$('selection').value,sport:$('sport').value,market:$('market').value,odds:$('odds').value,stake:$('stake').value,book:$('book').value,status:$('status').value,date:$('date').value||today(),profit:$('profit').value===''?null:Number($('profit').value),shot,notes:$('notes').value};db.bets.push(b);e.target.reset();$('date').value=today();$('status').value='Pending';save();go('bets')};
+$('save-opening').onclick=()=>{db.opening=Number($('opening').value||0);save();alert('Opening bankroll saved.')};
+$('money-form').onsubmit=e=>{e.preventDefault();db.tx.push({id:crypto.randomUUID(),type:$('tx-type').value,amount:Number($('tx-amount').value),book:$('tx-book').value,date:$('tx-date').value||today(),notes:$('tx-notes').value});e.target.reset();$('tx-date').value=today();save()};
+$('export').onclick=()=>download('my-betting-ledger-backup.json',JSON.stringify(db,null,2),'application/json');
+$('csv').onclick=()=>{let cols=['date','capper','picktype','sport','market','selection','odds','stake','book','status','profit','notes'];let rows=[cols.join(','),...db.bets.map(b=>cols.map(k=>'"'+String(b[k]??'').replace(/"/g,'""')+'"').join(','))];download('my-bets.csv',rows.join('\n'),'text/csv')};
+function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.bets)||!Array.isArray(d.tx))throw 0;if(confirm('Replace the current ledger with this backup?')){db=d;save();alert('Backup restored.')}}catch(_){alert('That backup file could not be read.')}};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script>
+</body></html>
